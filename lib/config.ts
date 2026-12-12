@@ -1,4 +1,3 @@
 // Ссылка на Google Form для кнопки «Оставить отзыв».
-// Вставьте ссылку между кавычками, например "https://forms.gle/...".
-// Пока здесь пусто, кнопка не показывается, чтобы не вести в никуда.
-export const FEEDBACK_FORM_URL: string = "";
+// Если оставить пустые кавычки, кнопка исчезнет с сайта.
+export const FEEDBACK_FORM_URL: string = "https://forms.gle/Y6gXRmcEaDYBFLTZ9";
