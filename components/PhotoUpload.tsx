@@ -14,6 +14,7 @@ import { cleanPhoto, type CleanResult } from "@/lib/cleanPhoto";
 import { checkPhoto } from "@/lib/checkPhoto";
 import type { CheckResult } from "@/lib/checkResult";
 import CleanPreview from "./CleanPreview";
+import PixelIcon from "./PixelIcon";
 import ResultView from "./ResultView";
 
 type Photo = CompressedImage & { originalSize: number };
@@ -167,38 +168,39 @@ export default function PhotoUpload() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-bold">
+      <h1 className="title text-5xl sm:text-6xl">
         {retakeStep !== null ? "Проверим исправленное решение" : "Загрузи фото решения"}
       </h1>
 
       {/* Напоминание в режиме «Проверить исправленное» */}
       {retakeStep !== null && (
-        <p className="rounded-xl border border-green-300 bg-green-50 p-4 font-medium text-green-900">
-          ✏️ Исправь шаг {retakeStep} в тетради и сфотографируй заново. Проверка запустится сама.
+        <p className="alert alert-success font-medium">
+          Исправь шаг {retakeStep} в тетради и сфотографируй заново. Проверка запустится сама.
         </p>
       )}
 
       {/* Предупреждение о личных данных — обязательное правило проекта */}
-      <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 font-medium text-amber-900">
-        ⚠️ Закройте на фото имя, класс и другие личные данные
+      <p className="alert alert-warning flex items-center gap-4 font-semibold">
+        <PixelIcon name="warning" size={33} />
+        Закройте на фото имя, класс и другие личные данные
       </p>
 
       {/* Индикатор загрузки OpenCV.js */}
       {cvState.status === "loading" && (
-        <div role="status" className="flex items-center gap-3 rounded-xl bg-blue-50 p-4 text-blue-900">
-          <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-blue-300 border-t-blue-700" />
+        <div role="status" className="inset-panel flex items-center gap-3 p-4">
+          <span className="spinner" />
           <span>
             Загружаю OpenCV.js — библиотеку для обработки фото (~10 МБ). Обычно это 5–20 секунд.
           </span>
         </div>
       )}
       {cvState.status === "error" && (
-        <div className="flex flex-col items-start gap-3 rounded-xl bg-red-50 p-4 text-red-800">
+        <div className="alert alert-error flex flex-col items-start gap-3">
           <p>{cvState.message}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700"
+            className="btn"
           >
             Попробовать снова
           </button>
@@ -221,7 +223,7 @@ export default function PhotoUpload() {
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={cvState.status !== "ready" || busy !== null}
-          className="flex-1 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          className={`btn flex-1 ${photo ? "" : "btn-primary"}`}
         >
           {buttonText}
         </button>
@@ -229,17 +231,18 @@ export default function PhotoUpload() {
           <button
             type="button"
             onClick={() => cameraRef.current?.click()}
-            className="flex-1 rounded-xl border-2 border-blue-600 px-6 py-3 font-semibold text-blue-700 hover:bg-blue-50"
+            className="btn flex-1"
           >
-            📷 Сфотографировать
+            <PixelIcon name="camera" />
+            Сфотографировать
           </button>
         )}
       </div>
 
-      {error && <p className="rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
+      {error && <p className="alert alert-error">{error}</p>}
 
       {photo && (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           Сжато: {formatSize(photo.originalSize)} → {formatSize(photo.blob.size)} · {photo.width}×
           {photo.height} пикселей
         </p>
@@ -252,7 +255,7 @@ export default function PhotoUpload() {
           type="button"
           onClick={() => runCheck(cleaned.blob)}
           disabled={busy !== null}
-          className="rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+          className="btn btn-primary text-lg"
         >
           {busy === "check" ? "Проверяю…" : checkError ? "Попробовать снова" : "Проверить"}
         </button>
@@ -260,17 +263,17 @@ export default function PhotoUpload() {
 
       {/* Что видит ученик, пока Gemini думает */}
       {busy === "check" && (
-        <div role="status" className="flex items-center gap-3 rounded-xl bg-green-50 p-4 text-green-900">
-          <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-green-300 border-t-green-700" />
+        <div role="status" className="inset-panel flex items-center gap-3 p-4">
+          <span className="spinner" />
           <span>ИИ проверяет каждый шаг. Обычно это 10–40 секунд.</span>
         </div>
       )}
 
-      {checkError && <p className="rounded-xl bg-red-50 p-4 text-red-800">{checkError}</p>}
+      {checkError && <p className="alert alert-error">{checkError}</p>}
 
       {/* Фото не читается — просим переснять */}
       {result?.status === "unreadable" && (
-        <p className="rounded-xl bg-amber-50 p-4 text-amber-900">
+        <p className="alert alert-warning">
           Не получилось прочитать решение. Сфотографируйте при хорошем свете, без наклона.
         </p>
       )}
@@ -279,7 +282,7 @@ export default function PhotoUpload() {
         <button
           type="button"
           onClick={startNewTask}
-          className="self-center text-sm font-medium text-slate-600 underline hover:text-slate-900"
+          className="link-btn"
         >
           Проверить другую задачу
         </button>

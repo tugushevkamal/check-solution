@@ -8,9 +8,9 @@ export default function FeedbackLink() {
       href={FEEDBACK_FORM_URL}
       target="_blank"
       rel="noopener noreferrer"
-      className="self-center rounded-xl border-2 border-slate-300 bg-white px-5 py-2 font-semibold text-slate-700 hover:bg-slate-100"
+      className="btn self-center"
     >
-      💬 Оставить отзыв
+      Оставить отзыв
     </a>
   );
 }

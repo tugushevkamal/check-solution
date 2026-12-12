@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { CheckResult } from "@/lib/checkResult";
 import FeedbackLink from "./FeedbackLink";
+import PixelIcon from "./PixelIcon";
+import StepMeter from "./StepMeter";
 
 // Экран результата (шаги 4–7 User Flow из Concept Pack):
 // шаги карточками, неверный выделен → «Подсказка» (главная кнопка) → «Показать ответ»
@@ -24,35 +26,39 @@ export default function ResultView({ result, fixedAfterError, onRetake, onNewTas
   return (
     <div className="flex flex-col gap-5">
       {/* Заголовок результата. Это подсказка ИИ, а не оценка — пишем «Похоже». */}
-      <header className="flex flex-col gap-2">
-        <span className="w-fit rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
+      <header className="flex flex-col gap-3">
+        <span className="chip">
           Подсказка ИИ, а не оценка
         </span>
-        <h1 className="text-2xl font-bold">
+        <h1 className="title text-5xl sm:text-6xl">
           {hasError ? `Похоже, ошибка в шаге ${result.wrongStep}` : "Похоже, все шаги верны"}
         </h1>
         {fixedAfterError && !hasError && (
-          <p className="rounded-xl bg-green-50 p-3 font-medium text-green-900">
-            🎉 Ты нашёл(ла) и исправил(а) ошибку сам(а)!
+          <p className="alert alert-success font-medium">
+            Ты нашёл(ла) и исправил(а) ошибку сам(а)!
           </p>
         )}
-        {result.topic && <p className="text-slate-600">Тема: {result.topic}</p>}
+        {result.topic && <p className="text-muted">Тема: {result.topic}</p>}
+        <p className="flex items-center justify-between border-y-[3px] border-dotted border-ink py-2 text-sm font-semibold">
+          <span>Шагов: {result.steps.length}</span>
+          <StepMeter total={result.steps.length} wrong={hasError ? result.wrongStep : null} />
+        </p>
       </header>
 
       {/* Шаги решения карточками. Выделяем только шаг с ошибкой — без «верно/неверно» у остальных. */}
-      <ol className="flex flex-col gap-3">
+      <ol className="flex flex-col gap-4">
         {result.steps.map((step) => {
           const isWrong = hasError && step.index === result.wrongStep;
           return (
             <li
               key={step.index}
-              className={`flex items-start gap-3 rounded-xl border-2 p-4 ${
-                isWrong ? "border-red-400 bg-red-50" : "border-slate-200 bg-white"
+              className={`flex items-start gap-3 p-4 ${
+                isWrong ? "step-wrong" : "card"
               }`}
             >
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                  isWrong ? "bg-red-500 text-white" : "bg-slate-100 text-slate-700"
+                className={`flex h-8 w-8 shrink-0 items-center justify-center text-sm font-bold ${
+                  isWrong ? "bg-signal text-screen" : "bg-ink text-paper"
                 }`}
               >
                 {step.index}
@@ -60,7 +66,7 @@ export default function ResultView({ result, fixedAfterError, onRetake, onNewTas
               <div className="flex flex-col gap-1">
                 <p className="font-mono text-lg break-words">{step.text}</p>
                 {isWrong && (
-                  <p className="text-sm font-medium text-red-700">Похоже, ошибка здесь</p>
+                  <p className="text-sm font-semibold text-signal">Похоже, ошибка здесь</p>
                 )}
               </div>
             </li>
@@ -73,32 +79,36 @@ export default function ResultView({ result, fixedAfterError, onRetake, onNewTas
         <button
           type="button"
           onClick={() => setHintShown(true)}
-          className="rounded-xl bg-blue-600 px-6 py-4 text-lg font-semibold text-white hover:bg-blue-700"
+          className="btn btn-primary text-lg"
         >
-          💡 Подсказка
+          <PixelIcon name="bulb" />
+          Подсказка
         </button>
       )}
       {hasError && hintShown && result.hint && (
-        <section className="flex flex-col gap-2 rounded-xl border-2 border-blue-300 bg-blue-50 p-4">
-          <h2 className="font-semibold text-blue-900">💡 Подсказка к шагу {result.wrongStep}</h2>
-          <p className="text-blue-950">{result.hint}</p>
-          <p className="text-sm text-blue-800">Это подсказка ИИ, а не оценка. ИИ тоже может ошибаться.</p>
+        <section className="alert alert-success flex flex-col gap-2">
+          <h2 className="flex items-center gap-3 font-bold">
+            <PixelIcon name="bulb" />
+            Подсказка к шагу {result.wrongStep}
+          </h2>
+          <p>{result.hint}</p>
+          <p className="text-sm">Это подсказка ИИ, а не оценка. ИИ тоже может ошибаться.</p>
         </section>
       )}
 
       {/* Ответ — только по отдельной кнопке. */}
       {result.answer &&
         (answerShown ? (
-          <section className="flex flex-col gap-1 rounded-xl border border-slate-300 bg-white p-4">
-            <h2 className="text-sm font-semibold text-slate-500">Ответ по мнению ИИ</h2>
+          <section className="card flex flex-col gap-1 p-5">
+            <h2 className="text-sm font-semibold text-muted">Ответ по мнению ИИ</h2>
             <p className="font-mono text-xl font-bold">{result.answer}</p>
-            <p className="text-sm text-slate-600">Сравни со своим ответом. ИИ тоже может ошибаться.</p>
+            <p className="text-sm text-muted">Сравни со своим ответом. ИИ тоже может ошибаться.</p>
           </section>
         ) : (
           <button
             type="button"
             onClick={() => setAnswerShown(true)}
-            className="rounded-xl border-2 border-slate-300 px-6 py-3 font-semibold text-slate-700 hover:bg-slate-100"
+            className="btn"
           >
             Показать ответ
           </button>
@@ -109,16 +119,17 @@ export default function ResultView({ result, fixedAfterError, onRetake, onNewTas
         <button
           type="button"
           onClick={onRetake}
-          className="rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-700"
+          className="btn btn-primary"
         >
-          📸 Проверить исправленное
+          <PixelIcon name="camera" />
+          Проверить исправленное
         </button>
       )}
 
       <button
         type="button"
         onClick={onNewTask}
-        className="self-center text-sm font-medium text-slate-600 underline hover:text-slate-900"
+        className="link-btn"
       >
         Проверить другую задачу
       </button>

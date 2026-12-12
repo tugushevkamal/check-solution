@@ -1,9 +1,304 @@
 @import "tailwindcss";
 
+/* Дизайн «пиксельный прибор»: бежевая бумага в клетку, чёрные блоки,
+   точечный шрифт, тёмный «экран». Все цвета собраны здесь. */
+
 @theme inline {
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-jetbrains);
+  --font-mono: var(--font-jetbrains);
+  --font-display: var(--font-handjet);
+}
+
+@theme {
+  --color-surface: #d6cab7; /* фон страницы — «бумага» */
+  --color-raised: #e4dac9; /* карточки */
+  --color-ink: #1a1814; /* основной текст и чёрные блоки */
+  --color-muted: #4d463a; /* второстепенный текст */
+  --color-screen: #100f0e; /* тёмный «экран» */
+  --color-paper: #f1e9db; /* светлый текст на тёмном */
+  --color-signal: #ff5c78; /* красный акцент, только на тёмном фоне */
 }
 
 body {
-  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+  font-family: var(--font-jetbrains), Consolas, monospace;
+  background-image:
+    linear-gradient(rgb(26 24 20 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(26 24 20 / 0.06) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+@layer base {
+  /* Видимая рамка для тех, кто ходит по сайту с клавиатуры */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Крупный точечный заголовок */
+  .title {
+    font-family: var(--font-handjet), var(--font-jetbrains), monospace;
+    font-weight: 600;
+    line-height: 0.95;
+    letter-spacing: 0.01em;
+  }
+
+  /* Строка между двумя пунктирами из точек */
+  .ticker {
+    padding: 0.6rem 0;
+    border-block: 3px dotted var(--color-ink);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .card {
+    border: 2px solid var(--color-ink);
+    background: var(--color-raised);
+  }
+  .inset-panel {
+    border: 2px dashed var(--color-ink);
+    background: var(--color-raised);
+  }
+
+  /* Тёмный «экран» с точечной сеткой */
+  .screen {
+    border: 2px solid var(--color-ink);
+    color: var(--color-paper);
+    background: radial-gradient(circle, #2e2b27 1px, transparent 1.5px) 0 0 / 10px 10px
+      var(--color-screen);
+  }
+  .screen-row {
+    border: 1px solid #55504a;
+    background: var(--color-screen);
+  }
+  /* Шаг с ошибкой: чёрный блок с красной меткой */
+  .step-wrong {
+    border: 2px solid var(--color-signal);
+    color: var(--color-paper);
+    background: var(--color-screen);
+  }
+  .card.step-wrong,
+  li.step-wrong {
+    box-shadow: 0 0 0 2px var(--color-ink);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 3rem;
+    padding: 0.7rem 1.25rem;
+    border: 2px solid var(--color-ink);
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    color: var(--color-ink);
+    background: var(--color-raised);
+  }
+  .btn:hover {
+    color: var(--color-paper);
+    background: var(--color-ink);
+  }
+  .btn:active {
+    transform: translateY(2px);
+  }
+  .btn-primary {
+    color: var(--color-paper);
+    background: var(--color-ink);
+  }
+  .btn-primary:hover {
+    color: var(--color-ink);
+    background: var(--color-paper);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    transform: none;
+    color: var(--color-muted);
+    background: transparent;
+    border-style: dashed;
+  }
+
+  .link-btn {
+    align-self: center;
+    padding: 0.5rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+    color: var(--color-muted);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .link-btn:hover {
+    color: var(--color-ink);
+  }
+
+  .alert {
+    padding: 1rem 1.25rem;
+    border: 2px solid var(--color-ink);
+    background: var(--color-raised);
+  }
+  .alert-success {
+    border-left-width: 12px;
+  }
+  .alert-warning {
+    border-style: dashed;
+  }
+  .alert-error {
+    border-color: var(--color-signal);
+    color: var(--color-paper);
+    background: var(--color-screen);
+  }
+
+  .chip {
+    width: fit-content;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--color-paper);
+    background: var(--color-ink);
+  }
+
+  /* Шкала шагов: [▮▮▮▮] */
+  .meter {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-weight: 700;
+  }
+  .meter i {
+    width: 9px;
+    height: 18px;
+    background: currentColor;
+  }
+  .meter i.bad {
+    background: repeating-linear-gradient(#ff5c78 0 3px, #8c1f36 3px 6px);
+    outline: 1px solid #8c1f36;
+  }
+
+  /* Ожидание: блоки загораются по очереди */
+  .spinner {
+    width: 43px;
+    height: 16px;
+    flex-shrink: 0;
+    background: repeating-linear-gradient(90deg, var(--color-ink) 0 7px, transparent 7px 12px);
+    animation: blocks 1.2s steps(4, jump-none) infinite;
+  }
+  @keyframes blocks {
+    from {
+      clip-path: inset(0 36px 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+}
+
+/* Фон с фигурами (components/MathBackground.tsx) */
+@layer components {
+  .math-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -10;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+  }
+  /* Телефон: только две бледные фигуры, выходят за края экрана */
+  .fig {
+    position: absolute;
+    color: var(--color-ink);
+    opacity: 0.16;
+  }
+  .fig-axes {
+    width: 250px;
+    top: -70px;
+    right: -130px;
+  }
+  .fig-atom {
+    width: 210px;
+    bottom: -70px;
+    left: -100px;
+  }
+  .fig-wave,
+  .fig-triangle,
+  .fig-parabola,
+  .formula {
+    display: none;
+  }
+  .fig .soft {
+    opacity: 0.4;
+  }
+  .fig .accent {
+    fill: #a3123a;
+  }
+  .formula {
+    position: absolute;
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+
+  /* Компьютер: по бокам есть свободные поля, показываем всё */
+  @media (min-width: 1200px) {
+    .fig {
+      opacity: 0.75;
+    }
+    .fig-axes {
+      width: clamp(190px, 18vw, 380px);
+      top: 5%;
+      right: 16px;
+    }
+    .fig-atom {
+      width: clamp(170px, 15vw, 280px);
+      bottom: 8%;
+      right: 24px;
+      left: auto;
+    }
+    .fig-triangle {
+      display: block;
+      width: clamp(140px, 12vw, 220px);
+      top: 10%;
+      left: 32px;
+    }
+    .fig-wave {
+      display: block;
+      width: clamp(180px, 16vw, 300px);
+      top: 42%;
+      left: 24px;
+    }
+    .fig-parabola {
+      display: block;
+      width: clamp(130px, 11vw, 200px);
+      bottom: 5%;
+      left: 40px;
+    }
+    .formula {
+      display: block;
+    }
+    .formula-1 {
+      top: 34%;
+      left: 32px;
+    }
+    .formula-2 {
+      top: 64%;
+      left: 24px;
+    }
+    .formula-3 {
+      top: 51%;
+      right: 40px;
+    }
+    .formula-4 {
+      bottom: 3%;
+      right: 72px;
+    }
+    .formula-5 {
+      top: 4%;
+      left: 32px;
+    }
+  }
 }

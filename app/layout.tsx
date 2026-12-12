@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Handjet, JetBrains_Mono } from "next/font/google";
+import MathBackground from "@/components/MathBackground";
 import "./globals.css";
 
-// Шрифт Inter с поддержкой кириллицы (русских букв).
-const inter = Inter({
-  variable: "--font-inter",
+// Два шрифта с русскими буквами: точечный для заголовков, «машинописный» для текста.
+const handjet = Handjet({
+  variable: "--font-handjet",
+  subsets: ["latin", "cyrillic"],
+});
+const jetbrains = JetBrains_Mono({
+  variable: "--font-jetbrains",
   subsets: ["latin", "cyrillic"],
 });
 
@@ -16,8 +21,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ru" className={`${inter.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
+    <html lang="ru" className={`${handjet.variable} ${jetbrains.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col bg-surface text-ink">
+        <MathBackground />
         {children}
       </body>
     </html>
