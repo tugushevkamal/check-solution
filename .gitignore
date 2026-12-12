@@ -134,3 +134,16 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# Next.js / Vercel
+next-env.d.ts
+.vercel
+*.pem
+.env*
+!.env.example
+
+# OpenCV.js копируется из node_modules скриптом scripts/copy-opencv.mjs
+/public/opencv/
+
+# Личный черновик письма — не публикуем
+/docs/letter-to-mentor.md
