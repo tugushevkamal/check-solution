@@ -6,10 +6,17 @@ import { CHECK_RESULT_JSON_SCHEMA, parseCheckResult, type CheckResult } from "./
 
 const API_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 
-// Бесплатные Flash-модели (названия проверены по документации и списку моделей 08.12.2026).
-// Если первая перегружена, пробуем следующую. Можно заменить через GEMINI_MODEL в .env.local.
-const DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
-const MODEL_TIMEOUT_MS = 55_000; // ждём одну модель не дольше 55 секунд
+// Бесплатные модели по очереди (список моделей ключа проверен 13.12.2026).
+// У бесплатного ключа у каждой модели свой дневной лимит (у Flash — 20 запросов в день).
+// Если модель перегружена, лимит кончился или она молчит слишком долго — пробуем следующую.
+// Flash-Lite — последняя: она быстрая и с отдельным лимитом. Одну модель можно задать через GEMINI_MODEL.
+const DEFAULT_MODELS = [
+  { name: "gemini-3.8-flash", timeoutMs: 50_000 },
+  { name: "gemini-3.6-flash", timeoutMs: 35_000 },
+  { name: "gemini-3.1-flash-lite", timeoutMs: 25_000 },
+];
+// Все три вместе — не дольше 110 секунд: маршрут /api/check может работать 120 секунд.
+const SINGLE_MODEL_TIMEOUT_MS = 100_000;
 
 // Инструкция для Gemini: что делать с фото.
 const PROMPT = `Ты — внимательный помощник учителя математики. На фото — рукописное решение
@@ -49,10 +56,13 @@ export async function checkSolution(
   imageBase64: string,
   mimeType: string,
 ): Promise<CheckResult> {
-  const models = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : DEFAULT_MODELS;
+  const models = process.env.GEMINI_MODEL
+    ? [{ name: process.env.GEMINI_MODEL, timeoutMs: SINGLE_MODEL_TIMEOUT_MS }]
+    : DEFAULT_MODELS;
   let lastError = new CheckError("Gemini не ответил. Нажмите «Попробовать снова».", 502);
+  let dailyLimitHits = 0; // у скольких моделей закончился дневной лимит
 
-  for (const model of models) {
+  for (const { name: model, timeoutMs } of models) {
     let response: Response;
     try {
       response = await fetch(`${API_URL}/${model}:generateContent`, {
@@ -72,7 +82,7 @@ export async function checkSolution(
             responseJsonSchema: CHECK_RESULT_JSON_SCHEMA,
           },
         }),
-        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       console.error(`[api/check] ${model}: нет ответа (таймаут или сеть)`);
@@ -85,11 +95,21 @@ export async function checkSolution(
 
     if (response.status === 429 || response.status >= 500) {
       // Модель перегружена или превышен бесплатный лимит — пробуем следующую.
-      console.error(`[api/check] ${model}: HTTP ${response.status}`);
-      lastError = new CheckError(
-        "Gemini сейчас перегружен. Подождите минуту и нажмите «Попробовать снова».",
-        503,
-      );
+      // Из ответа 429 смотрим только название лимита (дневной или поминутный).
+      const dailyLimit =
+        response.status === 429 && (await response.text().catch(() => "")).includes("PerDay");
+      console.error(`[api/check] ${model}: HTTP ${response.status}${dailyLimit ? " (дневной лимит)" : ""}`);
+      if (dailyLimit) dailyLimitHits++;
+      lastError =
+        dailyLimitHits === models.length
+          ? new CheckError(
+              "Бесплатные проверки Gemini на сегодня закончились. Попробуйте завтра.",
+              429,
+            )
+          : new CheckError(
+              "Gemini сейчас перегружен. Подождите минуту и нажмите «Попробовать снова».",
+              503,
+            );
       continue;
     }
     if (!response.ok) {

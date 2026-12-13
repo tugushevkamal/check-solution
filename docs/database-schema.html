@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Проверь решение — Database Schema</title>
+<style>body{font-family:Arial,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;line-height:1.5;color:#111}
+table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #888;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#eee}code{font-family:Consolas,monospace;background:#f2f2f2;padding:0 3px}</style></head>
+<body>
+<h1>Database Schema — «Проверь решение»</h1>
+<p><b>Коротко:</b> у приложения нет базы данных. Сервер ничего не хранит. Данные одной проверки существуют только в памяти открытой вкладки браузера и исчезают, когда вкладку закрывают. Фото и личные данные не сохраняются нигде.</p>
+<h2>1. Какие данные приложение получает</h2>
+<table><tr><th>Данные</th><th>Откуда</th><th>Куда идёт</th><th>Хранится?</th></tr><tr><td>Фото решения (оригинал)</td><td>Телефон или компьютер ученика</td><td>Остаётся в браузере: сжимается и очищается в OpenCV.js</td><td>Нет — только в памяти вкладки</td></tr><tr><td>Очищенное фото (чёрно-белое, до 1600 пикселей, до 4 МБ)</td><td>Браузер</td><td><code>POST /api/check</code> на сервер Vercel → Gemini API</td><td>Нет — сервер передаёт его в Gemini и сразу забывает</td></tr><tr><td>Ответ Gemini (JSON: шаги, неверный шаг, подсказка, ответ)</td><td>Gemini API</td><td>Сервер проверяет формат → браузер</td><td>Нет — только в памяти вкладки</td></tr><tr><td>Ключ Gemini (<code>GEMINI_API_KEY</code>)</td><td>Настройки Vercel / <code>.env.local</code></td><td>Только сервер → Gemini</td><td>В настройках сервера; в браузер и на GitHub не попадает</td></tr></table>
+<p>Мы <b>не получаем и не храним</b>: имя, класс, почту, телефон, аккаунт Google, историю проверок. Входа в приложение нет.</p>
+<h2>2. Данные в памяти вкладки (форма данных, а не таблицы на сервере)</h2>
+<p>Это структура из Concept Pack. Она живёт в состоянии React открытой вкладки.</p>
+<h3>checks — одна проверка</h3>
+<table><tr><th>Поле</th><th>Тип</th><th>Зачем</th></tr><tr><td>status</td><td><code>ok</code> / <code>error_found</code> / <code>unreadable</code></td><td>Итог проверки</td></tr><tr><td>topic</td><td>текст</td><td>Тема задачи, её определяет Gemini</td></tr><tr><td>steps</td><td>список шагов (см. ниже)</td><td>Шаги решения</td></tr><tr><td>wrongStep</td><td>целое число или пусто</td><td>Номер первого неверного шага</td></tr><tr><td>hint</td><td>текст или пусто</td><td>Подсказка без ответа</td></tr><tr><td>answer</td><td>текст или пусто</td><td>Ответ, показывается только по кнопке</td></tr><tr><td>hintShown</td><td>да / нет</td><td>Открывал ли ученик подсказку</td></tr><tr><td>answerShown</td><td>да / нет</td><td>Открывал ли ученик ответ</td></tr></table>
+<h3>steps — шаги решения</h3>
+<table><tr><th>Поле</th><th>Тип</th><th>Зачем</th></tr><tr><td>index</td><td>целое число</td><td>Номер шага</td></tr><tr><td>text</td><td>текст</td><td>Как Gemini прочитал шаг</td></tr><tr><td>isCorrect</td><td>да / нет</td><td>Верен ли шаг</td></tr></table>
+<h2>3. Где и сколько живут данные</h2>
+<table><tr><th>Где</th><th>Что</th><th>Сколько живёт</th></tr><tr><td>Вкладка браузера</td><td>Фото, картинки обработки (debug), результат проверки</td><td>Пока открыта вкладка. Не пишется в localStorage, sessionStorage, cookies</td></tr><tr><td>Сервер Vercel (<code>/api/check</code>)</td><td>Фото и ответ Gemini</td><td>Только пока идёт один запрос (до 2 минут). Не пишется в файлы и логи; в логи попадают только технические коды ошибок</td></tr><tr><td>Google (Gemini API)</td><td>Фото, которое отправили на проверку</td><td>По правилам Google. На бесплатном тарифе Google может использовать запросы для улучшения своих продуктов</td></tr><tr><td>Google Forms (аккаунт автора проекта)</td><td>Ответы формы отзывов: оценки и комментарии, без почты и имени</td><td>Пока автор их не удалит. Это отдельно от приложения: в форму ничего не попадает из проверки</td></tr></table>
+<h2>4. Как защищаем личные данные</h2>
+<ul><li>На экране загрузки строка: <b>«Закройте на фото имя, класс и другие личные данные»</b>.</li><li>Фото сжимается и очищается в браузере — на сервер уходит только чёрно-белый скан.</li><li>Ключ Gemini только на сервере: в коде на GitHub его нет, в браузер он не попадает.</li><li>Форма отзывов анонимная: адреса почты не собираются.</li></ul>
+</body></html>
