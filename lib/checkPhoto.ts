@@ -1,13 +1,15 @@
 // Отправка очищенного фото на наш сервер (/api/check). Работает в браузере.
 // Ключа Gemini здесь нет и быть не может — его знает только сервер.
 
-import type { CheckResponse, CheckResult } from "./checkResult";
+import type { CheckMode, CheckResponse, CheckResult } from "./checkResult";
 
 const TIMEOUT_MS = 130_000; // чуть дольше, чем сервер ждёт Gemini
 
-export async function checkPhoto(photo: Blob): Promise<CheckResult> {
+// mode: "check" — «Проверить», "stuck" — «Я застрял(а)».
+export async function checkPhoto(photo: Blob, mode: CheckMode = "check"): Promise<CheckResult> {
   const form = new FormData();
   form.append("photo", photo, photo.type === "image/png" ? "solution.png" : "solution.jpg");
+  form.append("mode", mode);
 
   let response: Response;
   try {

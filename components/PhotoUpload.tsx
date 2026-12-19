@@ -5,6 +5,8 @@
 // Весь путь ученика на странице /check:
 // загрузка фото → очистка → «Проверить» → экран результата (ResultView)
 // → «Проверить исправленное» → новое фото → проверка запускается сама.
+// Функция 3: вместо «Проверить» можно нажать «Я застрял(а)» → подсказка следующего шага
+// → «Сфотографировать продолжение» → новое фото → снова «Проверить» или «Я застрял(а)».
 // Все данные живут только в памяти вкладки (useState) и нигде не сохраняются.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -12,7 +14,7 @@ import { compressImage, formatSize, type CompressedImage } from "@/lib/compressI
 import { loadOpenCV, type OpenCV } from "@/lib/opencv";
 import { cleanPhoto, type CleanResult } from "@/lib/cleanPhoto";
 import { checkPhoto } from "@/lib/checkPhoto";
-import type { CheckResult } from "@/lib/checkResult";
+import type { CheckMode, CheckResult } from "@/lib/checkResult";
 import CleanPreview from "./CleanPreview";
 import PixelIcon from "./PixelIcon";
 import ResultView from "./ResultView";
@@ -34,6 +36,10 @@ export default function PhotoUpload() {
   const [busy, setBusy] = useState<null | "compress" | "clean" | "check">(null);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
+  // Какой кнопкой отправили последний запрос: «Проверить» или «Я застрял(а)».
+  const [lastMode, setLastMode] = useState<CheckMode>("check");
+  // Ученик получил подсказку следующего шага и дописывает решение.
+  const [afterHint, setAfterHint] = useState(false);
   // Номер шага, который ученик исправляет (режим «Проверить исправленное»), или null.
   const [retakeStep, setRetakeStep] = useState<number | null>(null);
   // Сколько проверок было — чтобы экран результата каждый раз начинался заново
@@ -100,14 +106,15 @@ export default function PhotoUpload() {
   }
 
   // Отправляем очищенное фото на сервер, а он — в Gemini.
-  async function runCheck(blob: Blob) {
+  async function runCheck(blob: Blob, mode: CheckMode = "check") {
     if (checkingRef.current) return; // кнопка не сработает дважды
     checkingRef.current = true;
+    setLastMode(mode);
     setBusy("check");
     setResult(null);
     setCheckError(null);
     try {
-      setResult(await checkPhoto(blob));
+      setResult(await checkPhoto(blob, mode));
       setCheckCount((n) => n + 1);
       window.scrollTo({ top: 0 });
     } catch (e) {
@@ -120,6 +127,7 @@ export default function PhotoUpload() {
 
   // «Проверить исправленное»: запоминаем номер шага и ждём новое фото.
   function startRetake() {
+    setAfterHint(false);
     setRetakeStep(result?.wrongStep ?? null);
     resetPhoto();
     window.scrollTo({ top: 0 });
@@ -127,6 +135,15 @@ export default function PhotoUpload() {
 
   // «Проверить другую задачу»: начинаем с чистого листа.
   function startNewTask() {
+    setAfterHint(false);
+    setRetakeStep(null);
+    resetPhoto();
+    window.scrollTo({ top: 0 });
+  }
+
+  // «Сфотографировать продолжение» после подсказки следующего шага.
+  function startContinue() {
+    setAfterHint(true);
     setRetakeStep(null);
     resetPhoto();
     window.scrollTo({ top: 0 });
@@ -148,6 +165,7 @@ export default function PhotoUpload() {
         result={result}
         fixedAfterError={retakeStep !== null}
         onRetake={startRetake}
+        onContinue={startContinue}
         onNewTask={startNewTask}
       />
     );
@@ -169,13 +187,25 @@ export default function PhotoUpload() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="title text-5xl sm:text-6xl">
-        {retakeStep !== null ? "Проверим исправленное решение" : "Загрузи фото решения"}
+        {retakeStep !== null
+          ? "Проверим исправленное решение"
+          : afterHint
+            ? "Продолжим решение"
+            : "Загрузи фото решения"}
       </h1>
 
       {/* Напоминание в режиме «Проверить исправленное» */}
       {retakeStep !== null && (
         <p className="alert alert-success font-medium">
           Исправь шаг {retakeStep} в тетради и сфотографируй заново. Проверка запустится сама.
+        </p>
+      )}
+
+      {/* Напоминание после подсказки следующего шага */}
+      {afterHint && retakeStep === null && (
+        <p className="alert alert-success font-medium">
+          Допиши следующий шаг в тетради и сфотографируй решение. Потом нажми «Проверить» или снова
+          «Я застрял(а)».
         </p>
       )}
 
@@ -250,26 +280,54 @@ export default function PhotoUpload() {
 
       {photo && <CleanPreview beforeUrl={photo.url} cleaned={cleaned} />}
 
+      {/* Две кнопки: проверить готовое решение или попросить подсказку следующего шага */}
       {cleaned && !result && (
-        <button
-          type="button"
-          onClick={() => runCheck(cleaned.blob)}
-          disabled={busy !== null}
-          className="btn btn-primary text-lg"
-        >
-          {busy === "check" ? "Проверяю…" : checkError ? "Попробовать снова" : "Проверить"}
-        </button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => runCheck(cleaned.blob, "check")}
+            disabled={busy !== null}
+            className="btn btn-primary flex-1 text-lg"
+          >
+            {busy === "check" && lastMode === "check" ? "Проверяю…" : "Проверить"}
+          </button>
+          <button
+            type="button"
+            onClick={() => runCheck(cleaned.blob, "stuck")}
+            disabled={busy !== null}
+            className="btn flex-1 text-lg"
+          >
+            <PixelIcon name="question" />
+            {busy === "check" && lastMode === "stuck" ? "Думаю…" : "Я застрял(а)"}
+          </button>
+        </div>
       )}
 
       {/* Что видит ученик, пока Gemini думает */}
       {busy === "check" && (
         <div role="status" className="inset-panel flex items-center gap-3 p-4">
           <span className="spinner" />
-          <span>ИИ проверяет каждый шаг. Обычно это 10–40 секунд.</span>
+          <span>
+            {lastMode === "stuck"
+              ? "ИИ читает решение и думает, что делать дальше. Обычно это 10–40 секунд."
+              : "ИИ проверяет каждый шаг. Обычно это 10–40 секунд."}
+          </span>
         </div>
       )}
 
-      {checkError && <p className="alert alert-error">{checkError}</p>}
+      {checkError && cleaned && (
+        <div className="alert alert-error flex flex-col items-start gap-3">
+          <p>{checkError}</p>
+          <button
+            type="button"
+            onClick={() => runCheck(cleaned.blob, lastMode)}
+            disabled={busy !== null}
+            className="btn"
+          >
+            Попробовать снова
+          </button>
+        </div>
+      )}
 
       {/* Фото не читается — просим переснять */}
       {result?.status === "unreadable" && (
@@ -278,7 +336,7 @@ export default function PhotoUpload() {
         </p>
       )}
 
-      {retakeStep !== null && (
+      {(retakeStep !== null || afterHint) && (
         <button
           type="button"
           onClick={startNewTask}

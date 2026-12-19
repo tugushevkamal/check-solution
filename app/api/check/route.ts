@@ -3,7 +3,7 @@
 // возвращает браузеру проверенный JSON (без ключа). Ничего не сохраняется.
 
 import { checkSolution, CheckError } from "@/lib/gemini.server";
-import type { CheckResponse } from "@/lib/checkResult";
+import type { CheckMode, CheckResponse } from "@/lib/checkResult";
 
 // Сколько секунд Vercel разрешает этому маршруту работать (Gemini может думать долго).
 export const maxDuration = 120;
@@ -24,8 +24,11 @@ export async function POST(request: Request) {
 
   // Достаём фото из запроса.
   let photo: FormDataEntryValue | null = null;
+  let mode: CheckMode = "check"; // «Проверить» или «Я застрял(а)»
   try {
-    photo = (await request.formData()).get("photo");
+    const form = await request.formData();
+    photo = form.get("photo");
+    if (form.get("mode") === "stuck") mode = "stuck";
   } catch {
     return reply({ error: "Фото не дошло до сервера. Попробуйте ещё раз." }, 400);
   }
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
   try {
     // Фото превращаем в текст base64 — так Gemini принимает картинки внутри запроса.
     const base64 = Buffer.from(await photo.arrayBuffer()).toString("base64");
-    const result = await checkSolution(apiKey, base64, photo.type);
+    const result = await checkSolution(apiKey, base64, photo.type, mode);
     return reply({ result });
   } catch (error) {
     if (error instanceof CheckError) return reply({ error: error.message }, error.httpStatus);

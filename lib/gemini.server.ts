@@ -2,7 +2,7 @@
 // app/api/check/route.ts), поэтому ключ GEMINI_API_KEY никогда не попадает в браузер.
 // Мы ничего не сохраняем и не пишем в логи содержимое фото и ответов — только технические коды.
 
-import { CHECK_RESULT_JSON_SCHEMA, parseCheckResult, type CheckResult } from "./checkResult";
+import { checkResultJsonSchema, parseCheckResult, type CheckMode, type CheckResult } from "./checkResult";
 
 const API_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -11,15 +11,16 @@ const API_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 // Если модель перегружена, лимит кончился или она молчит слишком долго — пробуем следующую.
 // Flash-Lite — последняя: она быстрая и с отдельным лимитом. Одну модель можно задать через GEMINI_MODEL.
 const DEFAULT_MODELS = [
-  { name: "gemini-3.8-flash", timeoutMs: 50_000 },
-  { name: "gemini-3.6-flash", timeoutMs: 35_000 },
-  { name: "gemini-3.1-flash-lite", timeoutMs: 25_000 },
+  // Обычно Flash отвечает за 5–15 секунд. Если молчит дольше — она перегружена, ждать нет смысла.
+  { name: "gemini-3.8-flash", timeoutMs: 30_000 },
+  { name: "gemini-3.6-flash", timeoutMs: 25_000 },
+  { name: "gemini-3.1-flash-lite", timeoutMs: 45_000 },
 ];
-// Все три вместе — не дольше 110 секунд: маршрут /api/check может работать 120 секунд.
+// Все три вместе — не дольше 100 секунд: маршрут /api/check может работать 120 секунд.
 const SINGLE_MODEL_TIMEOUT_MS = 100_000;
 
-// Инструкция для Gemini: что делать с фото.
-const PROMPT = `Ты — внимательный помощник учителя математики. На фото — рукописное решение
+// Инструкция для Gemini в режиме «Проверить»: что делать с фото.
+const PROMPT_CHECK = `Ты — внимательный помощник учителя математики. На фото — рукописное решение
 школьной задачи (9–10 класс). Фото уже очищено: чёрный текст на белом фоне.
 
 1. Прочитай решение и разбей его на шаги так, как их записал ученик: одна строка
@@ -41,6 +42,31 @@ const PROMPT = `Ты — внимательный помощник учител�
 
 Пиши по-русски. Не придумывай шаги, которых нет на фото.`;
 
+// Инструкция для режима «Я застрял(а)» (функция 3): подсказать только следующий шаг.
+const PROMPT_STUCK = `Ты — внимательный помощник учителя математики. На фото — НЕДОРЕШЁННОЕ рукописное
+решение школьной задачи (9–10 класс): ученик застрял и просит подсказку, что делать дальше.
+Фото уже очищено: чёрный текст на белом фоне.
+
+1. Прочитай условие задачи и все написанные шаги. Шаг 1 — условие задачи (или первая строка),
+   дальше — шаги так, как их записал ученик: одна строка или одно преобразование — один шаг.
+   Формулы пиши обычными символами: x^2, √, ≤, ≥, ≠, дроби через «/».
+2. Проверь КАЖДЫЙ написанный шаг отдельно. Пересчитай сам, не доверяй записи ученика.
+   isCorrect = false, только если в самом шаге есть математическая ошибка.
+3. Если в написанных шагах есть ошибка: status "error_found", wrongStep — номер первого
+   неверного шага, hint — на что посмотреть в этом шаге (не исправляй его за ученика).
+4. Если все написанные шаги верны, а решение не закончено: status "next_step",
+   wrongStep = null, hint — подсказка только к ОДНОМУ ближайшему действию: какое правило,
+   формулу или приём применить сейчас. Не описывай несколько шагов вперёд. НЕ пиши, что
+   получится после этого шага, НЕ пиши готовые числа и выражения и НЕ пиши ответ задачи.
+   1–2 предложения, на «ты».
+5. Если решение уже доведено до ответа и все шаги верны: status "ok", wrongStep и hint = null.
+6. answer — всегда null: в этом режиме ответ не показываем.
+7. topic — тема задачи 2–4 словами.
+8. "unreadable" — на фото нет задачи или её невозможно прочитать
+   (тогда steps — пустой список, topic — пустая строка, остальное null).
+
+Пиши по-русски. Не придумывай шаги, которых нет на фото.`;
+
 // Ошибка, текст которой можно показать ученику.
 export class CheckError extends Error {
   constructor(
@@ -55,6 +81,7 @@ export async function checkSolution(
   apiKey: string,
   imageBase64: string,
   mimeType: string,
+  mode: CheckMode = "check",
 ): Promise<CheckResult> {
   const models = process.env.GEMINI_MODEL
     ? [{ name: process.env.GEMINI_MODEL, timeoutMs: SINGLE_MODEL_TIMEOUT_MS }]
@@ -73,13 +100,13 @@ export async function checkSolution(
             {
               parts: [
                 { inline_data: { mime_type: mimeType, data: imageBase64 } },
-                { text: PROMPT },
+                { text: mode === "stuck" ? PROMPT_STUCK : PROMPT_CHECK },
               ],
             },
           ],
           generationConfig: {
             responseMimeType: "application/json",
-            responseJsonSchema: CHECK_RESULT_JSON_SCHEMA,
+            responseJsonSchema: checkResultJsonSchema(mode),
           },
         }),
         signal: AbortSignal.timeout(timeoutMs),
@@ -138,7 +165,7 @@ export async function checkSolution(
     } catch {
       parsed = null;
     }
-    const result = parseCheckResult(parsed);
+    const result = parseCheckResult(parsed, mode);
     if (result) return result;
 
     console.error(`[api/check] ${model}: ответ не подходит под схему`);

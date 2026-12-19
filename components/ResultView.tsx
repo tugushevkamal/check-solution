@@ -9,19 +9,23 @@ import StepMeter from "./StepMeter";
 // Экран результата (шаги 4–7 User Flow из Concept Pack):
 // шаги карточками, неверный выделен → «Подсказка» (главная кнопка) → «Показать ответ»
 // → «Проверить исправленное». Ответ скрыт, пока ученик сам не нажмёт кнопку.
+// Функция 3 «Я застрял(а)»: статус next_step — шаги без выделения, подсказка к следующему
+// шагу и кнопка «Сфотографировать продолжение». Ответа в этом режиме нет вообще.
 // Подсказка и ответ живут только в памяти вкладки, никуда не сохраняются.
 
 type Props = {
-  result: CheckResult; // только ok или error_found — «не читается» показывается на экране загрузки
+  result: CheckResult; // ok, error_found или next_step — «не читается» показывается на экране загрузки
   fixedAfterError: boolean; // ученик исправил ошибку после прошлой проверки
   onRetake: () => void; // «Проверить исправленное»
+  onContinue: () => void; // «Сфотографировать продолжение» (после подсказки следующего шага)
   onNewTask: () => void; // «Проверить другую задачу»
 };
 
-export default function ResultView({ result, fixedAfterError, onRetake, onNewTask }: Props) {
+export default function ResultView({ result, fixedAfterError, onRetake, onContinue, onNewTask }: Props) {
   const [hintShown, setHintShown] = useState(false);
   const [answerShown, setAnswerShown] = useState(false);
   const hasError = result.status === "error_found";
+  const isNextStep = result.status === "next_step";
 
   return (
     <div className="flex flex-col gap-5">
@@ -31,7 +35,11 @@ export default function ResultView({ result, fixedAfterError, onRetake, onNewTas
           Подсказка ИИ, а не оценка
         </span>
         <h1 className="title text-5xl sm:text-6xl">
-          {hasError ? `Похоже, ошибка в шаге ${result.wrongStep}` : "Похоже, все шаги верны"}
+          {hasError
+            ? `Похоже, ошибка в шаге ${result.wrongStep}`
+            : isNextStep
+              ? "Что делать дальше"
+              : "Похоже, все шаги верны"}
         </h1>
         {fixedAfterError && !hasError && (
           <p className="alert alert-success font-medium">
@@ -72,7 +80,34 @@ export default function ResultView({ result, fixedAfterError, onRetake, onNewTas
             </li>
           );
         })}
+        {/* Место для следующего шага, который ученик напишет сам */}
+        {isNextStep && (
+          <li className="inset-panel flex items-center gap-3 p-4 text-muted">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-dashed border-ink text-sm font-bold">
+              {result.steps.length + 1}
+            </span>
+            <p>Следующий шаг — твой</p>
+          </li>
+        )}
       </ol>
+
+      {/* «Я застрял(а)»: подсказка к следующему шагу сразу, без готового результата и ответа */}
+      {isNextStep && result.hint && (
+        <>
+          <section className="alert alert-success flex flex-col gap-2">
+            <h2 className="flex items-center gap-3 font-bold">
+              <PixelIcon name="bulb" />
+              Подсказка к шагу {result.steps.length + 1}
+            </h2>
+            <p>{result.hint}</p>
+            <p className="text-sm">Это подсказка ИИ, а не оценка. ИИ тоже может ошибаться.</p>
+          </section>
+          <button type="button" onClick={onContinue} className="btn btn-primary text-lg">
+            <PixelIcon name="camera" />
+            Сфотографировать продолжение
+          </button>
+        </>
+      )}
 
       {/* Подсказка — главная кнопка. Без готового ответа. */}
       {hasError && !hintShown && (

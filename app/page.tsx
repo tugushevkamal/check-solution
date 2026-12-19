@@ -12,6 +12,7 @@ const WRONG_LINE = 1; // вторая строка: при переносе не
 const ADVANTAGES = [
   { icon: "target", title: "Покажет шаг с ошибкой", text: "Не просто «неправильно», а в какой строке решения ошибка." },
   { icon: "bulb", title: "Сначала подсказка", text: "Исправишь решение своими силами. Ответ откроется только по кнопке." },
+  { icon: "question", title: "Застрял(а)? Подскажем шаг", text: "Сфоткай недорешённую задачу — подскажем только следующий шаг, без ответа." },
   { icon: "lock", title: "Фото не сохраняем", text: "Без регистрации. Фото нужно только для проверки — его читает ИИ Gemini от Google." },
 ] as const;
 
@@ -79,7 +80,7 @@ export default function Home() {
         </figure>
       </section>
 
-      <section aria-label="Преимущества" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="Преимущества" className="grid gap-4 sm:grid-cols-2">
         {ADVANTAGES.map((a) => (
           <div key={a.title} className="card flex flex-col gap-2 p-5">
             <PixelIcon name={a.icon} size={44} />
