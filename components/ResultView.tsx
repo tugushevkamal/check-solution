@@ -18,10 +18,11 @@ type Props = {
   fixedAfterError: boolean; // ученик исправил ошибку после прошлой проверки
   onRetake: () => void; // «Проверить исправленное»
   onContinue: () => void; // «Сфотографировать продолжение» (после подсказки следующего шага)
+  onReshoot: () => void; // «Переснять фото» — ИИ прочитал неточно
   onNewTask: () => void; // «Проверить другую задачу»
 };
 
-export default function ResultView({ result, fixedAfterError, onRetake, onContinue, onNewTask }: Props) {
+export default function ResultView({ result, fixedAfterError, onRetake, onContinue, onReshoot, onNewTask }: Props) {
   const [hintShown, setHintShown] = useState(false);
   const [answerShown, setAnswerShown] = useState(false);
   const hasError = result.status === "error_found";
@@ -90,6 +91,12 @@ export default function ResultView({ result, fixedAfterError, onRetake, onContin
           </li>
         )}
       </ol>
+      <p className="text-sm text-muted">
+        Так ИИ прочитал твоё фото. Есть неточность?{" "}
+        <button type="button" onClick={onReshoot} className="cursor-pointer underline underline-offset-4">
+          Переснять фото
+        </button>
+      </p>
 
       {/* «Я застрял(а)»: подсказка к следующему шагу сразу, без готового результата и ответа */}
       {isNextStep && result.hint && (

@@ -15,6 +15,7 @@ import { loadOpenCV, type OpenCV } from "@/lib/opencv";
 import { cleanPhoto, type CleanResult } from "@/lib/cleanPhoto";
 import { checkPhoto } from "@/lib/checkPhoto";
 import type { CheckMode, CheckResult } from "@/lib/checkResult";
+import CheckProgress from "./CheckProgress";
 import CleanPreview from "./CleanPreview";
 import PixelIcon from "./PixelIcon";
 import ResultView from "./ResultView";
@@ -133,6 +134,12 @@ export default function PhotoUpload() {
     window.scrollTo({ top: 0 });
   }
 
+  // «Переснять фото»: ИИ прочитал неточно, та же задача снимается заново.
+  function startReshoot() {
+    resetPhoto();
+    window.scrollTo({ top: 0 });
+  }
+
   // «Проверить другую задачу»: начинаем с чистого листа.
   function startNewTask() {
     setAfterHint(false);
@@ -166,6 +173,7 @@ export default function PhotoUpload() {
         fixedAfterError={retakeStep !== null}
         onRetake={startRetake}
         onContinue={startContinue}
+        onReshoot={startReshoot}
         onNewTask={startNewTask}
       />
     );
@@ -173,7 +181,7 @@ export default function PhotoUpload() {
 
   const buttonText =
     cvState.status === "loading"
-      ? "Подождите, загружается OpenCV.js…"
+      ? "Подождите, загружаю…"
       : busy === "compress"
         ? "Сжимаю фото…"
         : busy === "clean"
@@ -220,7 +228,7 @@ export default function PhotoUpload() {
         <div role="status" className="inset-panel flex items-center gap-3 p-4">
           <span className="spinner" />
           <span>
-            Загружаю OpenCV.js — библиотеку для обработки фото (~10 МБ). Обычно это 5–20 секунд.
+            Готовлю обработку фото. Обычно это 5–20 секунд.
           </span>
         </div>
       )}
@@ -271,17 +279,28 @@ export default function PhotoUpload() {
 
       {error && <p className="alert alert-error">{error}</p>}
 
-      {photo && (
-        <p className="text-sm text-muted">
-          Сжато: {formatSize(photo.originalSize)} → {formatSize(photo.blob.size)} · {photo.width}×
-          {photo.height} пикселей
-        </p>
+      {/* Советы, как снять, — пока фото не выбрано */}
+      {!photo && cvState.status === "ready" && (
+        <section className="card flex flex-col gap-2 p-5">
+          <h2 className="font-bold">Чтобы ИИ точно прочитал почерк</h2>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
+            <li>напиши условие задачи первой строкой;</li>
+            <li>каждый шаг — с новой строки;</li>
+            <li>на фото одна задача, весь лист в кадре, без тени.</li>
+          </ul>
+        </section>
       )}
 
-      {photo && <CleanPreview beforeUrl={photo.url} cleaned={cleaned} />}
+      {photo && (
+        <CleanPreview
+          beforeUrl={photo.url}
+          cleaned={cleaned}
+          sizeInfo={`Сжато: ${formatSize(photo.originalSize)} → ${formatSize(photo.blob.size)} · ${photo.width}×${photo.height} пикселей`}
+        />
+      )}
 
       {/* Две кнопки: проверить готовое решение или попросить подсказку следующего шага */}
-      {cleaned && !result && (
+      {cleaned && !result && busy !== "check" && (
         <div className="flex flex-col gap-3 sm:flex-row">
           <button
             type="button"
@@ -289,7 +308,7 @@ export default function PhotoUpload() {
             disabled={busy !== null}
             className="btn btn-primary flex-1 text-lg"
           >
-            {busy === "check" && lastMode === "check" ? "Проверяю…" : "Проверить"}
+            Проверить
           </button>
           <button
             type="button"
@@ -298,22 +317,13 @@ export default function PhotoUpload() {
             className="btn flex-1 text-lg"
           >
             <PixelIcon name="question" />
-            {busy === "check" && lastMode === "stuck" ? "Думаю…" : "Я застрял(а)"}
+            Я застрял(а)
           </button>
         </div>
       )}
 
       {/* Что видит ученик, пока Gemini думает */}
-      {busy === "check" && (
-        <div role="status" className="inset-panel flex items-center gap-3 p-4">
-          <span className="spinner" />
-          <span>
-            {lastMode === "stuck"
-              ? "ИИ читает решение и думает, что делать дальше. Обычно это 10–40 секунд."
-              : "ИИ проверяет каждый шаг. Обычно это 10–40 секунд."}
-          </span>
-        </div>
-      )}
+      {busy === "check" && <CheckProgress mode={lastMode} />}
 
       {checkError && cleaned && (
         <div className="alert alert-error flex flex-col items-start gap-3">
