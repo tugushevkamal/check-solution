@@ -1,0 +1,29 @@
+ПРОВЕРЬ РЕШЕНИЕ — портфолио
+Камал Тугушев · данные на 20 декабря 2026
+
+ССЫЛКИ
+Приложение:        https://check-solution.vercel.app
+Код на GitHub:     https://github.com/tugushevkamal/check-solution
+Демо-видео:        https://drive.google.com/file/d/1hrquvlipPYiHGSRuYAN-zzqXkHJ-9P4W/view?usp=sharing
+Validation Report: https://docs.google.com/document/d/1xelYkhCVTq4zmd1ma6jOqYCT3JuyuZ6_SXjqTO92HeI/edit?usp=sharing
+Test Plan:         https://docs.google.com/spreadsheets/d/1P4OMRh4N0-9Xk4fwmQIK0OFpsXlDusfIypklH4yX9SM/edit?usp=sharing
+Impact Report:     https://docs.google.com/document/d/1RBvDndVy_4OIqdmlg0iAliMRhfZm44bHLTp02XhQCRQ/edit?usp=sharing
+
+ACTIVITY DESCRIPTION
+English (137 символов):
+Built a web app that finds the wrong step in handwritten math and gives a hint, not the answer. 4 student testers rated its hints 4.75/5.
+
+По-русски:
+Создал сайт «Проверь решение»: он находит ошибочный шаг в решении по фото и даёт подсказку вместо ответа. Опросил 3 учеников, собрал отзывы 4 тестеров и исправил 3 проблемы.
+
+ЧЕМУ Я НАУЧИЛСЯ ЗА 6 НЕДЕЛЬ
+Я научился собирать приложение с ИИ: правильно писать промпты в Claude Code и проверять, что получилось.
+Отзывы показали, что пользователю нужно объяснять даже то, что мне кажется очевидным, например зачем сайт обрабатывает фото.
+Самым трудным оказалось не написать код, а найти тестеров и дождаться их отзывов.
+
+ЧТО В ПАПКЕ
+1-skrinshoty — лендинг, главный экран, результат и три «было → стало» по отзывам.
+2-obrabotka-foto — фото до и после очистки и все 8 этапов обработки в OpenCV.js.
+   Фото для примера нарисовано на компьютере: это задача 2 из тестового набора.
+3-dokumenty — Impact Report, кейс для портфолио и презентация (PowerPoint и PDF).
+tochnost-10-zadach.png — таблица точности по 10 решениям с известной ошибкой.
